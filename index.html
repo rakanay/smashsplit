@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShuttleSplit — Badminton Court & Shuttle Fee Splitter</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+    }
+    .tab-active {
+      border-bottom: 2px solid #059669;
+      color: #059669;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased pb-16">
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-emerald-700 to-teal-700 text-white shadow-md">
+    <div class="max-w-6xl mx-auto px-4 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="bg-white/15 p-2.5 rounded-xl backdrop-blur-sm">
+          <svg class="w-7 h-7 text-emerald-100" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+            <circle cx="12" cy="12" r="9" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">ShuttleSplit</h1>
+          <p class="text-emerald-100 text-xs sm:text-sm">Court Booking & Attendance-Based Shuttle Fee Splitter</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="copySummaryToClipboard()" class="bg-white text-emerald-800 hover:bg-emerald-50 text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg shadow-sm transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+          Copy Summary
+        </button>
+        <button onclick="exportCSV()" class="bg-emerald-800/60 hover:bg-emerald-800 text-white border border-emerald-500/40 text-xs sm:text-sm font-medium px-3.5 py-2 rounded-lg transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          Export CSV
+        </button>
+        <button onclick="resetDemoData()" class="bg-rose-600/80 hover:bg-rose-600 text-white text-xs sm:text-sm font-medium px-3 py-2 rounded-lg transition">
+          Reset
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg transition-opacity duration-300"></div>
+
+  <main class="max-w-6xl mx-auto px-4 mt-6 space-y-6">
+    <!-- Top Summary KPIs -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Total Court Fees</p>
+        <p id="kpiCourt" class="text-2xl font-bold text-slate-800 mt-1">₹0</p>
+        <p id="kpiSessionsCount" class="text-xs text-slate-400 mt-1">0 sessions logged</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Total Shuttle Cost</p>
+        <p id="kpiShuttle" class="text-2xl font-bold text-emerald-600 mt-1">₹0</p>
+        <p id="kpiShuttleInfo" class="text-xs text-slate-400 mt-1">Per-session split</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Grand Total</p>
+        <p id="kpiGrandTotal" class="text-2xl font-bold text-slate-900 mt-1">₹0</p>
+        <p id="kpiPlayerDays" class="text-xs text-slate-400 mt-1">0 total player-days</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Avg Cost / Player-Day</p>
+        <p id="kpiAvgDay" class="text-2xl font-bold text-teal-600 mt-1">₹0</p>
+        <p id="kpiActivePlayers" class="text-xs text-slate-400 mt-1">0 active players</p>
+      </div>
+    </section>
+
+    <!-- Settings & Shuttle Allocation Mode Bar -->
+    <section class="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-sm font-bold text-slate-800">Billing & Shuttle Allocation Settings</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Choose how shuttle expenses are shared across players based on attendance days.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200">
+            <label for="currencyInput" class="text-xs font-medium text-slate-600">Currency:</label>
+            <input id="currencyInput" type="text" maxlength="3" value="₹" onchange="updateSettings()" class="w-10 text-center text-sm font-semibold bg-white border border-slate-300 rounded px-1 py-0.5" />
+          </div>
+
+          <div class="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200">
+            <label for="unitShuttleCost" class="text-xs font-medium text-slate-600">Cost / Shuttle:</label>
+            <input id="unitShuttleCost" type="number" min="0" step="1" value="180" onchange="updateSettings()" class="w-20 text-sm font-semibold bg-white border border-slate-300 rounded px-2 py-0.5" />
+          </div>
+
+          <div class="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200">
+            <label for="shuttleMode" class="text-xs font-medium text-slate-600">Shuttle Mode:</label>
+            <select id="shuttleMode" onchange="updateSettings()" class="text-xs sm:text-sm font-semibold bg-white border border-slate-300 rounded px-2 py-1 text-slate-700">
+              <option value="per_session">Per-Session Split (Daily)</option>
+              <option value="bulk_days">Bulk Tube Pool (Pro-Rata by Days Played)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bulk Tube Pool Extra Controls -->
+      <div id="bulkPoolPanel" class="hidden mt-4 pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-3 bg-emerald-50/50 p-3 rounded-lg">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Total Tube / Bulk Shuttle Cost</label>
+          <input id="bulkShuttleTotal" type="number" min="0" value="2200" onchange="updateSettings()" class="w-full text-sm bg-white border border-slate-300 rounded-lg px-3 py-1.5" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Paid By (Bulk Shuttles)</label>
+          <select id="bulkShuttlePayer" onchange="updateSettings()" class="w-full text-sm bg-white border border-slate-300 rounded-lg px-3 py-1.5"></select>
+        </div>
+        <div class="flex items-center text-xs text-emerald-800 bg-emerald-100/70 p-2.5 rounded-lg">
+          <span>Formula: <strong>(Player's Days Played ÷ Total Group Player-Days) × Bulk Tube Cost</strong></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Two-Column Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Left Column: Players & Log Session (5 cols) -->
+      <div class="lg:col-span-5 space-y-6">
+        <!-- Players Roster -->
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-base font-bold text-slate-800">1. Players Roster</h2>
+            <span id="playerCountBadge" class="text-xs font-semibold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">0 Players</span>
+          </div>
+
+          <form onsubmit="addPlayer(event)" class="flex gap-2 mb-4">
+            <input id="newPlayerName" type="text" required placeholder="Player name..." class="flex-1 text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <select id="newPlayerType" class="text-xs sm:text-sm border border-slate-300 rounded-lg px-2.5 py-2 bg-slate-50">
+              <option value="Regular">Regular</option>
+              <option value="Guest">Guest</option>
+            </select>
+            <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition">
+              Add
+            </button>
+          </form>
+
+          <div id="playersList" class="flex flex-wrap gap-2 max-h-44 overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- Add Session Form -->
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <h2 class="text-base font-bold text-slate-800 mb-3">2. Log Court & Shuttle Session</h2>
+          <form onsubmit="addSession(event)" class="space-y-4">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Date / Session Label</label>
+                <input id="sessionDate" type="date" required class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Court Booking Fee</label>
+                <input id="sessionCourtFee" type="number" min="0" step="1" value="600" required class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Court Paid By</label>
+                <select id="sessionCourtPayer" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white"></select>
+              </div>
+              <div id="sessionShuttlePayerWrapper">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Shuttle Paid By</label>
+                <select id="sessionShuttlePayer" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white"></select>
+              </div>
+            </div>
+
+            <!-- Shuttle Input (Hidden in Bulk Mode) -->
+            <div id="sessionShuttleInputWrapper" class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-semibold text-slate-700">Shuttles Used This Day</label>
+                <div class="flex text-xs bg-white border border-slate-300 rounded-md overflow-hidden">
+                  <button type="button" id="btnInputCount" onclick="setShuttleInputType('count')" class="px-2.5 py-1 bg-emerald-600 text-white font-medium">By Count</button>
+                  <button type="button" id="btnInputCost" onclick="setShuttleInputType('cost')" class="px-2.5 py-1 text-slate-600 font-medium">Direct Cost</button>
+                </div>
+              </div>
+
+              <div id="shuttleCountField" class="flex items-center gap-3">
+                <input id="sessionShuttleCount" type="number" min="0" step="0.5" value="2" oninput="previewShuttleCalc()" class="w-24 text-sm border border-slate-300 rounded-lg px-3 py-1.5 bg-white" />
+                <span id="shuttleCalcPreview" class="text-xs text-slate-500">2 shuttles × ₹180 = ₹360</span>
+              </div>
+
+              <div id="shuttleCostField" class="hidden">
+                <input id="sessionShuttleDirectCost" type="number" min="0" step="1" value="360" placeholder="Enter total shuttle cost..." class="w-full text-sm border border-slate-300 rounded-lg px-3 py-1.5 bg-white" />
+              </div>
+            </div>
+
+            <!-- Attendance Selector -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="text-xs font-semibold text-slate-700">Who Played Today? (Attendance)</label>
+                <div class="space-x-2 text-xs">
+                  <button type="button" onclick="selectAttendance('all')" class="text-emerald-600 hover:underline font-medium">All</button>
+                  <button type="button" onclick="selectAttendance('regulars')" class="text-emerald-600 hover:underline font-medium">Regulars</button>
+                  <button type="button" onclick="selectAttendance('none')" class="text-slate-500 hover:underline">Clear</button>
+                </div>
+              </div>
+              <div id="attendanceCheckboxes" class="grid grid-cols-2 gap-2 max-h-44 overflow-y-auto p-2.5 bg-slate-50 rounded-lg border border-slate-200"></div>
+            </div>
+
+            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-lg shadow-sm transition">
+              + Add Session
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Right Column: Ledger, Settlements & Session History (7 cols) -->
+      <div class="lg:col-span-7 space-y-6">
+        <!-- Individual Breakdown Table -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-800">Individual Cost Breakdown</h2>
+              <p class="text-xs text-slate-500">Court split per day attended + shuttle share based on days played.</p>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
+                  <th class="py-3 px-4 font-semibold">Player</th>
+                  <th class="py-3 px-3 font-semibold text-center">Days</th>
+                  <th class="py-3 px-3 font-semibold text-right">Court</th>
+                  <th class="py-3 px-3 font-semibold text-right">Shuttle</th>
+                  <th class="py-3 px-3 font-semibold text-right">Total Share</th>
+                  <th class="py-3 px-3 font-semibold text-right">Paid</th>
+                  <th class="py-3 px-4 font-semibold text-right">Net Balance</th>
+                </tr>
+              </thead>
+              <tbody id="ledgerTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Simplified Settlements -->
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-800">Simplified Settlements</h2>
+              <p class="text-xs text-slate-500">Minimum transfers needed to settle all court & shuttle balances.</p>
+            </div>
+          </div>
+          <div id="settlementsList" class="space-y-2"></div>
+        </div>
+
+        <!-- Logged Sessions History -->
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-base font-bold text-slate-800">Logged Sessions History</h2>
+            <span id="historyCount" class="text-xs text-slate-500">0 sessions</span>
+          </div>
+          <div id="sessionsHistoryList" class="space-y-3 max-h-96 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'shuttlesplit_state_v1';
+
+    let state = {
+      settings: {
+        currency: '₹',
+        unitShuttleCost: 180,
+        shuttleMode: 'per_session', // 'per_session' | 'bulk_days'
+        bulkShuttleTotal: 2200,
+        bulkShuttlePayerId: 'p1'
+      },
+      shuttleInputType: 'count', // 'count' | 'cost'
+      players: [
+        { id: 'p1', name: 'Rakesh', type: 'Regular' },
+        { id: 'p2', name: 'Arjun', type: 'Regular' },
+        { id: 'p3', name: 'Karthik', type: 'Regular' },
+        { id: 'p4', name: 'Sneha', type: 'Regular' },
+        { id: 'p5', name: 'Vikram', type: 'Guest' }
+      ],
+      sessions: [
+        {
+          id: 's1',
+          date: new Date(Date.now() - 86400000 * 4).toISOString().split('T')[0],
+          courtFee: 600,
+          courtPayerId: 'p1',
+          shuttleCost: 360,
+          shuttleCount: 2,
+          shuttlePayerId: 'p2',
+          attendees: ['p1', 'p2', 'p3', 'p4']
+        },
+        {
+          id: 's2',
+          date: new Date(Date.now() - 86400000 * 2).toISOString().split('T')[0],
+          courtFee: 600,
+          courtPayerId: 'p1',
+          shuttleCost: 540,
+          shuttleCount: 3,
+          shuttlePayerId: 'p3',
+          attendees: ['p1', 'p2', 'p3', 'p4', 'p5']
+        }
+      ]
+    };
+
+    function loadState() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try {
+          state = JSON.parse(saved);
+        } catch (e) {
+          console.error('Failed to parse state', e);
+        }
+      }
+      document.getElementById('sessionDate').value = new Date().toISOString().split('T')[0];
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 2800);
+    }
+
+    function fmt(amount) {
+      const cur = state.settings.currency || '₹';
+      return `${cur}${Math.round(amount * 100) / 100}`;
+    }
+
+    function getPlayerName(id) {
+      const p = state.players.find(x => x.id === id);
+      return p ? p.name : 'Unknown';
+    }
+
+    function updateSettings() {
+      state.settings.currency = document.getElementById('currencyInput').value || '₹';
+      state.settings.unitShuttleCost = parseFloat(document.getElementById('unitShuttleCost').value) || 0;
+      state.settings.shuttleMode = document.getElementById('shuttleMode').value;
+      state.settings.bulkShuttleTotal = parseFloat(document.getElementById('bulkShuttleTotal').value) || 0;
+      const bulkPayerEl = document.getElementById('bulkShuttlePayer');
+      if (bulkPayerEl.value) state.settings.bulkShuttlePayerId = bulkPayerEl.value;
+
+      saveState();
+      renderAll();
+    }
+
+    function setShuttleInputType(type) {
+      state.shuttleInputType = type;
+      const btnCount = document.getElementById('btnInputCount');
+      const btnCost = document.getElementById('btnInputCost');
+      const countField = document.getElementById('shuttleCountField');
+      const costField = document.getElementById('shuttleCostField');
+
+      if (type === 'count') {
+        btnCount.className = 'px-2.5 py-1 bg-emerald-600 text-white font-medium';
+        btnCost.className = 'px-2.5 py-1 text-slate-600 font-medium';
+        countField.classList.remove('hidden');
+        costField.classList.add('hidden');
+      } else {
+        btnCost.className = 'px-2.5 py-1 bg-emerald-600 text-white font-medium';
+        btnCount.className = 'px-2.5 py-1 text-slate-600 font-medium';
+        costField.classList.remove('hidden');
+        countField.classList.add('hidden');
+      }
+      previewShuttleCalc();
+    }
+
+    function previewShuttleCalc() {
+      const cnt = parseFloat(document.getElementById('sessionShuttleCount').value) || 0;
+      const unit = state.settings.unitShuttleCost;
+      document.getElementById('shuttleCalcPreview').textContent =
+        `${cnt} shuttle${cnt === 1 ? '' : 's'} × ${fmt(unit)} = ${fmt(cnt * unit)}`;
+    }
+
+    function addPlayer(e) {
+      e.preventDefault();
+      const nameInput = document.getElementById('newPlayerName');
+      const typeInput = document.getElementById('newPlayerType');
+      const name = nameInput.value.trim();
+      if (!name) return;
+
+      const id = 'p' + Date.now();
+      state.players.push({ id, name, type: typeInput.value });
+      nameInput.value = '';
+      saveState();
+      renderAll();
+      showToast(`Added ${name}`);
+    }
+
+    function removePlayer(id) {
+      if (state.players.length <= 1) {
+        showToast('At least one player is required.');
+        return;
+      }
+      state.players = state.players.filter(p => p.id !== id);
+      state.sessions.forEach(s => {
+        s.attendees = s.attendees.filter(pid => pid !== id);
+      });
+      saveState();
+      renderAll();
+    }
+
+    function selectAttendance(mode) {
+      const boxes = document.querySelectorAll('.attendee-checkbox');
+      boxes.forEach(cb => {
+        if (mode === 'all') cb.checked = true;
+        else if (mode === 'none') cb.checked = false;
+        else if (mode === 'regulars') cb.checked = cb.dataset.type === 'Regular';
+      });
+    }
+
+    function addSession(e) {
+      e.preventDefault();
+      const date = document.getElementById('sessionDate').value;
+      const courtFee = parseFloat(document.getElementById('sessionCourtFee').value) || 0;
+      const courtPayerId = document.getElementById('sessionCourtPayer').value;
+      const shuttlePayerId = document.getElementById('sessionShuttlePayer').value;
+
+      const attendees = Array.from(document.querySelectorAll('.attendee-checkbox:checked')).map(cb => cb.value);
+      if (attendees.length === 0) {
+        showToast('Select at least one player who played!');
+        return;
+      }
+
+      let shuttleCost = 0;
+      let shuttleCount = 0;
+      if (state.settings.shuttleMode === 'per_session') {
+        if (state.shuttleInputType === 'count') {
+          shuttleCount = parseFloat(document.getElementById('sessionShuttleCount').value) || 0;
+          shuttleCost = shuttleCount * state.settings.unitShuttleCost;
+        } else {
+          shuttleCost = parseFloat(document.getElementById('sessionShuttleDirectCost').value) || 0;
+        }
+      }
+
+      state.sessions.unshift({
+        id: 's' + Date.now(),
+        date,
+        courtFee,
+        courtPayerId,
+        shuttleCost,
+        shuttleCount,
+        shuttlePayerId,
+        attendees
+      });
+
+      saveState();
+      renderAll();
+      showToast('Session logged!');
+    }
+
+    function deleteSession(id) {
+      state.sessions = state.sessions.filter(s => s.id !== id);
+      saveState();
+      renderAll();
+      showToast('Session removed');
+    }
+
+    function calculateLedger() {
+      const stats = {};
+      state.players.forEach(p => {
+        stats[p.id] = {
+          id: p.id,
+          name: p.name,
+          type: p.type,
+          days: 0,
+          courtShare: 0,
+          shuttleShare: 0,
+          paid: 0
+        };
+      });
+
+      let totalCourt = 0;
+      let totalShuttle = 0;
+      let totalPlayerDays = 0;
+
+      state.sessions.forEach(s => {
+        const count = s.attendees.length;
+        if (count === 0) return;
+
+        totalCourt += s.courtFee;
+        totalPlayerDays += count;
+
+        if (stats[s.courtPayerId]) {
+          stats[s.courtPayerId].paid += s.courtFee;
+        }
+
+        const perPersonCourt = s.courtFee / count;
+        const perPersonShuttle = state.settings.shuttleMode === 'per_session' ? (s.shuttleCost / count) : 0;
+
+        if (state.settings.shuttleMode === 'per_session') {
+          totalShuttle += s.shuttleCost;
+          if (stats[s.shuttlePayerId]) {
+            stats[s.shuttlePayerId].paid += s.shuttleCost;
+          }
+        }
+
+        s.attendees.forEach(pid => {
+          if (stats[pid]) {
+            stats[pid].days += 1;
+            stats[pid].courtShare += perPersonCourt;
+            stats[pid].shuttleShare += perPersonShuttle;
+          }
+        });
+      });
+
+      if (state.settings.shuttleMode === 'bulk_days') {
+        totalShuttle = state.settings.bulkShuttleTotal;
+        if (stats[state.settings.bulkShuttlePayerId]) {
+          stats[state.settings.bulkShuttlePayerId].paid += totalShuttle;
+        }
+        if (totalPlayerDays > 0) {
+          Object.values(stats).forEach(st => {
+            st.shuttleShare = (st.days / totalPlayerDays) * totalShuttle;
+          });
+        }
+      }
+
+      const rows = Object.values(stats).map(st => {
+        const totalShare = st.courtShare + st.shuttleShare;
+        const net = st.paid - totalShare; // positive = gets back, negative = owes
+        return { ...st, totalShare, net };
+      });
+
+      return { rows, totalCourt, totalShuttle, totalPlayerDays };
+    }
+
+    function computeSettlements(rows) {
+      const debtors = [];
+      const creditors = [];
+
+      rows.forEach(r => {
+        const roundedNet = Math.round(r.net * 100) / 100;
+        if (roundedNet < -0.5) debtors.push({ name: r.name, amount: Math.abs(roundedNet) });
+        else if (roundedNet > 0.5) creditors.push({ name: r.name, amount: roundedNet });
+      });
+
+      debtors.sort((a, b) => b.amount - a.amount);
+      creditors.sort((a, b) => b.amount - a.amount);
+
+      const transfers = [];
+      let i = 0, j = 0;
+
+      while (i < debtors.length && j < creditors.length) {
+        const pay = Math.min(debtors[i].amount, creditors[j].amount);
+        if (pay > 0.5) {
+          transfers.push({
+            from: debtors[i].name,
+            to: creditors[j].name,
+            amount: pay
+          });
+        }
+        debtors[i].amount -= pay;
+        creditors[j].amount -= pay;
+        if (debtors[i].amount <= 0.5) i++;
+        if (creditors[j].amount <= 0.5) j++;
+      }
+
+      return transfers;
+    }
+
+    function renderAll() {
+      // Sync settings UI
+      document.getElementById('currencyInput').value = state.settings.currency;
+      document.getElementById('unitShuttleCost').value = state.settings.unitShuttleCost;
+      document.getElementById('shuttleMode').value = state.settings.shuttleMode;
+      document.getElementById('bulkShuttleTotal').value = state.settings.bulkShuttleTotal;
+
+      const isBulk = state.settings.shuttleMode === 'bulk_days';
+      document.getElementById('bulkPoolPanel').classList.toggle('hidden', !isBulk);
+      document.getElementById('sessionShuttleInputWrapper').classList.toggle('hidden', isBulk);
+      document.getElementById('sessionShuttlePayerWrapper').classList.toggle('hidden', isBulk);
+      previewShuttleCalc();
+
+      // Render Players Pills
+      document.getElementById('playerCountBadge').textContent = `${state.players.length} Players`;
+      const playersList = document.getElementById('playersList');
+      playersList.innerHTML = state.players.map(p => `
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border ${p.type === 'Regular' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-200 text-amber-800'}">
+          ${p.name}
+          <span class="opacity-60 text-[10px]">(${p.type[0]})</span>
+          <button type="button" onclick="removePlayer('${p.id}')" class="ml-1 hover:text-rose-600 font-bold">&times;</button>
+        </span>
+      `).join('');
+
+      // Populate Payer Selects
+      const payerOptions = state.players.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+      ['sessionCourtPayer', 'sessionShuttlePayer', 'bulkShuttlePayer'].forEach(selId => {
+        const el = document.getElementById(selId);
+        const prev = el.value;
+        el.innerHTML = payerOptions;
+        if (selId === 'bulkShuttlePayer' && state.players.some(p => p.id === state.settings.bulkShuttlePayerId)) {
+          el.value = state.settings.bulkShuttlePayerId;
+        } else if (prev && state.players.some(p => p.id === prev)) {
+          el.value = prev;
+        }
+      });
+
+      // Populate Attendance Checkboxes
+      const attContainer = document.getElementById('attendanceCheckboxes');
+      attContainer.innerHTML = state.players.map(p => `
+        <label class="flex items-center gap-2 text-xs sm:text-sm bg-white px-2.5 py-1.5 rounded border border-slate-200 cursor-pointer hover:border-emerald-400">
+          <input type="checkbox" value="${p.id}" data-type="${p.type}" class="attendee-checkbox rounded text-emerald-600 focus:ring-emerald-500" ${p.type === 'Regular' ? 'checked' : ''} />
+          <span class="truncate font-medium text-slate-700">${p.name}</span>
+        </label>
+      `).join('');
+
+      // Calculate Ledger
+      const { rows, totalCourt, totalShuttle, totalPlayerDays } = calculateLedger();
+      const grandTotal = totalCourt + totalShuttle;
+
+      // Update KPIs
+      document.getElementById('kpiCourt').textContent = fmt(totalCourt);
+      document.getElementById('kpiSessionsCount').textContent = `${state.sessions.length} session${state.sessions.length === 1 ? '' : 's'} logged`;
+      document.getElementById('kpiShuttle').textContent = fmt(totalShuttle);
+      document.getElementById('kpiShuttleInfo').textContent = isBulk ? 'Pro-rata by days played' : 'Per-session split';
+      document.getElementById('kpiGrandTotal').textContent = fmt(grandTotal);
+      document.getElementById('kpiPlayerDays').textContent = `${totalPlayerDays} total player-days`;
+      document.getElementById('kpiAvgDay').textContent = totalPlayerDays > 0 ? fmt(grandTotal / totalPlayerDays) : fmt(0);
+      document.getElementById('kpiActivePlayers').textContent = `${rows.filter(r => r.days > 0).length} active players`;
+
+      // Render Ledger Table
+      const tbody = document.getElementById('ledgerTableBody');
+      tbody.innerHTML = rows.map(r => {
+        const netClass = r.net > 0.5 ? 'text-emerald-600 font-bold' : r.net < -0.5 ? 'text-rose-600 font-bold' : 'text-slate-500';
+        const netLabel = r.net > 0.5 ? `+${fmt(r.net)}` : r.net < -0.5 ? `-${fmt(Math.abs(r.net))}` : fmt(0);
+        return `
+          <tr class="hover:bg-slate-50/80">
+            <td class="py-3 px-4 font-semibold text-slate-800">
+              ${r.name}
+              <span class="ml-1 text-[10px] font-normal px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">${r.type}</span>
+            </td>
+            <td class="py-3 px-3 text-center">
+              <span class="inline-block bg-slate-100 text-slate-700 font-semibold text-xs px-2 py-0.5 rounded-md">${r.days}</span>
+            </td>
+            <td class="py-3 px-3 text-right text-slate-600">${fmt(r.courtShare)}</td>
+            <td class="py-3 px-3 text-right text-slate-600">${fmt(r.shuttleShare)}</td>
+            <td class="py-3 px-3 text-right font-semibold text-slate-900">${fmt(r.totalShare)}</td>
+            <td class="py-3 px-3 text-right text-slate-500">${fmt(r.paid)}</td>
+            <td class="py-3 px-4 text-right ${netClass}">${netLabel}</td>
+          </tr>
+        `;
+      }).join('');
+
+      // Render Settlements
+      const transfers = computeSettlements(rows);
+      const settlementsList = document.getElementById('settlementsList');
+      if (transfers.length === 0) {
+        settlementsList.innerHTML = `<p class="text-xs text-slate-400 italic">All settled up! No pending transfers.</p>`;
+      } else {
+        settlementsList.innerHTML = transfers.map(t => `
+          <div class="flex items-center justify-between bg-slate-50 border border-slate-200 px-3.5 py-2.5 rounded-lg text-sm">
+            <div class="flex items-center gap-2">
+              <span class="font-semibold text-rose-700">${t.from}</span>
+              <span class="text-slate-400 text-xs">pays</span>
+              <span class="font-semibold text-emerald-700">${t.to}</span>
+            </div>
+            <span class="font-bold text-slate-900 bg-white px-2.5 py-1 rounded border border-slate-200">${fmt(t.amount)}</span>
+          </div>
+        `).join('');
+      }
+
+      // Render Sessions History
+      document.getElementById('historyCount').textContent = `${state.sessions.length} session${state.sessions.length === 1 ? '' : 's'}`;
+      const historyList = document.getElementById('sessionsHistoryList');
+      if (state.sessions.length === 0) {
+        historyList.innerHTML = `<p class="text-xs text-slate-400 italic">No sessions logged yet.</p>`;
+      } else {
+        historyList.innerHTML = state.sessions.map(s => {
+          const perHeadCourt = s.attendees.length ? s.courtFee / s.attendees.length : 0;
+          const perHeadShuttle = (!isBulk && s.attendees.length) ? s.shuttleCost / s.attendees.length : 0;
+          return `
+            <div class="border border-slate-200 rounded-lg p-3.5 hover:border-slate-300 transition bg-slate-50/40">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-bold text-sm text-slate-800">${s.date}</span>
+                    <span class="text-xs bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-medium">${s.attendees.length} players</span>
+                  </div>
+                  <p class="text-xs text-slate-500 mt-1">
+                    Court: <strong>${fmt(s.courtFee)}</strong> (paid by ${getPlayerName(s.courtPayerId)}, ${fmt(perHeadCourt)}/head)
+                    ${!isBulk ? ` • Shuttle: <strong>${fmt(s.shuttleCost)}</strong> (paid by ${getPlayerName(s.shuttlePayerId)}, ${fmt(perHeadShuttle)}/head)` : ''}
+                  </p>
+                </div>
+                <button onclick="deleteSession('${s.id}')" class="text-xs text-rose-500 hover:text-rose-700 font-medium">Delete</button>
+              </div>
+              <div class="mt-2 flex flex-wrap gap-1">
+                ${s.attendees.map(pid => `<span class="text-[11px] bg-white border border-slate-200 text-slate-700 px-2 py-0.5 rounded">${getPlayerName(pid)}</span>`).join('')}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function copySummaryToClipboard() {
+      const { rows, totalCourt, totalShuttle } = calculateLedger();
+      const transfers = computeSettlements(rows);
+
+      let text = `*Badminton Court & Shuttle Split Summary*
+`;
+      text += `Sessions: ${state.sessions.length} | Court: ${fmt(totalCourt)} | Shuttles: ${fmt(totalShuttle)}
+
+`;
+      text += `*Player Breakdown (Days | Court + Shuttle = Total):*
+`;
+      rows.forEach(r => {
+        if (r.days > 0 || r.paid > 0) {
+          text += `• ${r.name} (${r.days}d): ${fmt(r.courtShare)} + ${fmt(r.shuttleShare)} = *${fmt(r.totalShare)}*
+`;
+        }
+      });
+
+      if (transfers.length > 0) {
+        text += `
+*Settlements:*
+`;
+        transfers.forEach(t => {
+          text += `• ${t.from} → ${t.to}: *${fmt(t.amount)}*
+`;
+        });
+      }
+
+      navigator.clipboard.writeText(text).then(() => {
+        showToast('Summary copied for WhatsApp / Group Chat!');
+      });
+    }
+
+    function exportCSV() {
+      const { rows } = calculateLedger();
+      let csv = 'Player,Type,Days Played,Court Share,Shuttle Share,Total Share,Amount Paid,Net Balance
+';
+      rows.forEach(r => {
+        csv += `"${r.name}","${r.type}",${r.days},${r.courtShare.toFixed(2)},${r.shuttleShare.toFixed(2)},${r.totalShare.toFixed(2)},${r.paid.toFixed(2)},${r.net.toFixed(2)}
+`;
+      });
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `shuttlesplit_${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function resetDemoData() {
+      if (!confirm('Reset all sessions and restore default sample data?')) return;
+      localStorage.removeItem(STORAGE_KEY);
+      location.reload();
+    }
+
+    loadState();
+    renderAll();
+  </script>
+</body>
+</html>
