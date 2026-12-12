@@ -7,6 +7,14 @@
   "sagar",
   "gangadhar"
  ],
- "sessions": [],
+ "sessions": [
+  {
+   "id": "1797098936108s38",
+   "date": "2026-12-09",
+   "fee": 250,
+   "by": "rakesh",
+   "att": []
+  }
+ ],
  "shuttles": []
 }
