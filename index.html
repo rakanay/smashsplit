@@ -192,6 +192,7 @@ function render(skipSave){
   while(i<db.length&&j<cr.length){const m=Math.min(db[i].a,cr[j].a);if(m>0.004)tx.push({from:db[i].p,to:cr[j].p,a:m});db[i].a-=m;cr[j].a-=m;if(db[i].a<0.005)i++;if(cr[j].a<0.005)j++}
   LAST_TX=tx;
   const noBy=ms.filter(x=>!x.by&&x.att.length).length+sh.filter(x=>!x.t.by&&x.part).length;
+  const prevS=[...D.sessions].sort((a,b)=>a.date<b.date?-1:1).pop(),prevAtt=prevS?prevS.att:[];
   const dayCount=P.reduce((t,p)=>t+res[p].days,0);
   const lab='display:inline-grid;grid-auto-flow:column;align-items:center;gap:6px';
 
@@ -209,7 +210,13 @@ function render(skipSave){
         <label class="grow">Date<input type="date" id="sDate" value="${defDate()}"></label>
         <label class="grow">Court fee<input type="number" id="sFee" min="0" step="any" placeholder="e.g. 800"></label>
         <label class="grow">Booked by<select id="sBy">${opts('')}</select></label>
-        <label style="flex-basis:100%;display:flex;align-items:center;gap:8px"><input type="checkbox" id="sCopy" checked style="width:auto"> Start with the previous booking’s players</label>
+        <div style="flex-basis:100%">
+          <div class="row"><span class="mute">Who played? Tap to select. Pre-selected from your last booking.</span>
+            <button type="button" class="ghost" id="npAll" style="padding:2px 10px">All</button>
+            <button type="button" class="ghost" id="npNone" style="padding:2px 10px">None</button></div>
+          <div class="chips" style="margin:6px 0">${P.map(p=>`<button type="button" class="chip" aria-pressed="${prevAtt.includes(p)}" data-np="${esc(p)}">${esc(p)}</button>`).join('')||'<span class="empty">Add players first.</span>'}</div>
+          <span class="mute" id="sPrev"></span>
+        </div>
         <button>Add booking</button>
       </form>
       <div style="margin-top:12px">
@@ -274,9 +281,17 @@ function bind(res){
   const on=(sel,key,fn)=>document.querySelectorAll(sel).forEach(el=>el[key]=()=>fn(el));
   $('pForm').onsubmit=e=>{e.preventDefault();const n=$('pName').value.trim();if(!n||D.players.some(p=>p.toLowerCase()===n.toLowerCase()))return $('pName').focus();D.players.push(n);render();$('pName').focus()};
   on('[data-delp]','onclick',b=>{const p=D.players[+b.dataset.delp];if(!confirm('Remove '+p+' from the player list and from every booking?'))return;D.players.splice(+b.dataset.delp,1);D.sessions.forEach(s=>{s.att=s.att.filter(x=>x!==p);if(s.by===p)s.by=''});D.shuttles.forEach(t=>{if(t.by===p)t.by=''});render()});
+  const sel=()=>[...document.querySelectorAll('[data-np]')].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.np);
+  const preview=()=>{const n=sel().length,f=+$('sFee').value||0;$('sPrev').textContent=!D.players.length?'':n?(f?`${n} playing · ${money(f/n)} each`:`${n} playing`):'Tap the names of everyone who played.'};
+  on('[data-np]','onclick',b=>{b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');preview()});
+  $('npAll').onclick=()=>{document.querySelectorAll('[data-np]').forEach(b=>b.setAttribute('aria-pressed','true'));preview()};
+  $('npNone').onclick=()=>{document.querySelectorAll('[data-np]').forEach(b=>b.setAttribute('aria-pressed','false'));preview()};
+  $('sFee').oninput=preview;preview();
   $('sForm').onsubmit=e=>{e.preventDefault();
-    const prev=[...D.sessions].sort((a,b)=>a.date<b.date?-1:1).pop();
-    D.sessions.push({id:Date.now()+''+Math.random().toString(36).slice(2,5),date:$('sDate').value||defDate(),fee:+$('sFee').value||0,by:$('sBy').value,att:$('sCopy').checked&&prev?prev.att.filter(x=>D.players.includes(x)):[]});
+    const att=sel(),fee=+$('sFee').value||0;
+    if(!fee)return $('sFee').focus();
+    if(!att.length){preview();return}
+    D.sessions.push({id:Date.now()+''+Math.random().toString(36).slice(2,5),date:$('sDate').value||defDate(),fee,by:$('sBy').value,att});
     M=D.sessions[D.sessions.length-1].date.slice(0,7);render()};
   on('[data-att]','onclick',b=>{const s=by(D.sessions,b.dataset.att),p=b.dataset.p;s.att=s.att.includes(p)?s.att.filter(x=>x!==p):[...s.att,p];render()});
   on('[data-fee]','onchange',i=>{by(D.sessions,i.dataset.fee).fee=+i.value||0;render()});
